@@ -7,7 +7,9 @@ from aiogram.types import Message
 from dotenv import load_dotenv
 
 from handlers.echo import router as echo_router
-from storage import load_users
+from handlers.birthday import router as birthday_router
+from storage import load_birthdays, load_users
+from services.reminders import birthday_reminder_loop
 
 load_dotenv()
 token = os.getenv("BOT_TOKEN")
@@ -17,14 +19,25 @@ async def start_handler(message: Message) -> None:
     await message.answer("Братух, не шелести, я же не знаю, кто ты там! Пацанов не уважаешь?")
 
 
-if token:
+async def main() -> None:
+    if not token:
+        print("Token not found", flush=True)
+        return
+
     print("Token loaded successfully", flush=True)
+
     bot = Bot(token=token)
     dp = Dispatcher()
-    print("Dispatcher created", flush=True)
+
     dp.message.register(start_handler, CommandStart())
+    dp.include_router(birthday_router)
     dp.include_router(echo_router)
+
     load_users()
-    asyncio.run(dp.start_polling(bot))
-else:
-    print("Token not found", flush=True)
+    load_birthdays()
+
+    asyncio.create_task(birthday_reminder_loop(bot))
+
+    await dp.start_polling(bot)
+    
+asyncio.run(main())
